@@ -1,0 +1,43 @@
+{
+  "_comment": "Example configuration for a host application that runs the in-process cascade on a LOCAL GPU workstation (e.g. an RTX card). The cascade (XLM-R, YOLO, NudeNet, SmolVLM) runs IN-PROCESS on the local GPU; the 'policy' stage stays EXTERNAL (an HTTP chat endpoint). Copy to the host app's config and fill in your own endpoints/keys. These are PLACEHOLDERS — do not ship real credentials.",
+
+  "AIASM_BASE_URL": "https://your-backend.example/asm/v1",
+  "AIASM_API_KEY": "YOUR-API-KEY (X-API-Key)",
+  "AGENT_ID": "your-agent-id",
+
+  "CLASSI": {
+    "segnala":      { "idclasse": 1, "thread": 2, "batch": 20, "policy_file": "segnalazioni.md" },
+    "suggerimenti": { "idclasse": 2, "thread": 2, "batch": 20, "vlm_stile": "recensione", "policy_file": "suggerimenti.md" }
+  },
+
+  "_policy": "The 'policy' stage on an external chat model: no load on the local GPU.",
+  "POLICY_URL": "http://your-llm-endpoint.example:8000",
+  "POLICY_MODEL": "Qwen/Qwen3-8B",
+  "POLICY_TRANSPORT": "diretto",
+  "POLICY_TIMEOUT": 30.0,
+  "POLICY_FILE": "segnalazioni.md",
+
+  "_vlm": "SmolVLM local on the GPU (VLM_TRANSPORT=locale). With 8 GB keep it at 1 worker.",
+  "VLM_TRANSPORT": "locale",
+  "VLM_TIMEOUT": 120.0,
+
+  "TRIGGER_TOKEN": "A-SHARED-SECRET-WITH-WHOEVER-CALLS-THE-TRIGGER",
+  "_TRIGGER_ATTIVO": "0 = /trigger returns 503 and polling does the work; locally, polling is handy for tests.",
+  "TRIGGER_ATTIVO": 0,
+  "INTERVALLO_PULL": 60,
+
+  "_workers": "Conservative on an 8 GB card: 1 worker per stage, 1 for the VLM.",
+  "N_WORKERS": 1,
+  "vlm_workers": 1,
+  "NB_THRESHOLD": 0.85,
+  "TOX_THRESHOLD": 0.9,
+  "NB_DUBBIO": 0.7,
+  "TOX_DUBBIO": 0.8,
+  "VLM_DATI_PERSONALI": true,
+
+  "STATO_APPROVATA": "Approvata",
+  "STATO_RIGETTATA": "Rigettata AI",
+  "STATO_DA_VALIDARE": "Da validare",
+  "TENTATIVI_MAX": 3,
+  "TENTATIVI_PATH": "data/tentativi.sqlite"
+}

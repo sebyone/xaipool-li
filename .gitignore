@@ -1,0 +1,39 @@
+# Python build / packaging
+__pycache__/
+*.py[cod]
+*.egg-info/
+/build/
+/dist/
+/wheelhouse/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+
+# Model weights and runtime data (downloaded by the server/ prepare scripts)
+/var/
+/data/
+*.pt
+*.onnx
+*.safetensors
+
+# Hugging Face cache (point HF_HOME at a large disk instead)
+.cache/
+
+# Local config with real endpoints/credentials (ship only the *.esempio.json)
+/config.json
+tools/*.locale.json
+!tools/*.esempio.json
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Claude Code (local session/settings + repo guidance, not versioned)
+.claude/
+CLAUDE.md

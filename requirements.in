@@ -1,0 +1,52 @@
+# Dependencies of xaipool_li: the local in-process models and the ModelPool.
+# They are installed by the application that loads the models (this is the only
+# piece with torch/CUDA); the component imports them LAZILY, so an app that does
+# not use a stage does not pay for its dependency. The pool/device/constants/prompt
+# core is standard library only.
+#
+# Install with:  pip install -r requirements.in   (from the app that uses xaipool_li)
+#
+# For a configurable, per-stage install, prefer the optional extras declared in
+# pyproject.toml (see README): `pip install ".[nb]"`, `".[tox]"`, `".[yolo]"`,
+# `".[vlm]"`, `".[llm]"`, or `".[all]"`.
+
+# --- torch / CUDA ----------------------------------------------------------
+# The cu126 build has the kernels for sm_70 (Volta) and up; cu128/cu130 do not.
+# On CPU the component still works (dispositivo() falls back to cpu), slower.
+# Blackwell (sm_100/sm_120) needs torch>=2.7 built for cu128 instead — see
+# server/nvidia-blackwell/README.md.
+--extra-index-url https://download.pytorch.org/whl/cu126
+torch==2.6.0+cu126
+torchvision==0.21.0+cu126
+
+# --- text stage: nb (Naive Bayes) ------------------------------------------
+scikit-learn
+pandas<3                    # 3.x changes read_csv used in naive_bayes
+pyarrow                     # parquet engine for the dataset (downloaded separately)
+joblib
+
+# --- text stage: tox (toxicity, XLM-R) and vlm (SmolVLM) -------------------
+transformers<5             # 5.x removed AutoModelForVision2Seq (vlm.py)
+transformers-cfg           # grammar-constrained output of the VLM
+huggingface-hub            # weight download
+
+# --- image stage: yolo (YOLO + NudeNet + OpenCV) ---------------------------
+ultralytics
+nudenet
+opencv-python
+
+# --- image support ---------------------------------------------------------
+pillow
+numpy
+
+# --- LLM client (xaipool_li.LLMHandler) ------------------------------------
+# Lightweight: stdlib + aicommons. Needed ONLY for the LLM client, not for the
+# torch model stages. `aicommons` is NOT a standalone repo: it is a package
+# inside the pertineo_agentic monorepo (installing that project provides the
+# `aicommons` top-level package). In local development, prefer an editable
+# install of the sibling checkout instead.
+aicommons @ git+https://github.com/sebyone/pertineo_agentic.git@v5.2.4
+# ollama                 # only for LGX_LLM_BACKEND=ollama
+
+# --- optional --------------------------------------------------------------
+# flash-attn            # if present, the VLM uses flash_attention_2; otherwise eager

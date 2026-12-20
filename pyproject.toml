@@ -1,0 +1,66 @@
+[build-system]
+requires = ["hatchling>=1.21"]
+build-backend = "hatchling.build"
+
+# The `llm` extra pins aicommons by a git URL (direct reference); hatchling
+# requires this flag to allow such references in project metadata.
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[project]
+name = "xpool-li"
+version = "0.1.0"
+description = "Local in-process models behind a package interface: a ModelPool that lends N model instances per stage to request threads, the text+image moderation cascade stages (nb/tox/yolo/vlm), device selection with a real CUDA probe, and a lightweight constrained-decoding LLM client. The local counterpart of a remote AI pool: the models never leave the process."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MPL-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Sebyone S.r.l. — development team", email = "developers@sebyone.it" }]
+keywords = ["model-pool", "in-process", "moderation", "cascade", "torch", "cuda", "constrained-decoding", "llm-client"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Topic :: Software Development :: Libraries",
+]
+# The CORE has NO mandatory runtime dependency beyond the standard library:
+# the ModelPool, device selection (dispositivo/cuda_funziona), the detector
+# class constants, the VLM prompts and the model catalog (lightweight
+# introspection) are all stdlib-only. The heavy model stages and the LLM client
+# are OPTIONAL — install only the ones you use via the extras below.
+dependencies = []
+
+[project.optional-dependencies]
+# --- torch base (shared by every model stage) ------------------------------
+# cu126 has the kernels for sm_70 (Volta) and up. CPU-only: install torch without
+# the CUDA index (dispositivo() falls back to cpu). Blackwell (sm_100/sm_120):
+# use torch>=2.7 built for cu128 — see server/nvidia-blackwell/README.md.
+torch = ["torch>=2.6", "torchvision>=0.21", "pillow", "numpy"]
+
+# --- text stage: nb (Naive Bayes) ------------------------------------------
+nb = ["scikit-learn", "pandas<3", "pyarrow", "joblib"]
+
+# --- text stage: tox (toxicity, XLM-R) -------------------------------------
+tox = ["xpool-li[torch]", "transformers<5", "huggingface-hub"]
+
+# --- image stage: yolo (YOLO + NudeNet + OpenCV) ---------------------------
+yolo = ["xpool-li[torch]", "ultralytics", "nudenet", "opencv-python"]
+
+# --- image+text stage: vlm (SmolVLM) ---------------------------------------
+vlm = ["xpool-li[torch]", "transformers<5", "transformers-cfg", "huggingface-hub"]
+
+# --- LLM client (xaipool_li.LLMHandler) ------------------------------------
+# aicommons is a package inside the pertineo_agentic monorepo (no standalone
+# repo); installing that project provides the `aicommons` top-level package.
+llm = ["aicommons @ git+https://github.com/sebyone/pertineo_agentic.git@v5.2.4"]
+
+# --- everything (all model stages + the LLM client) ------------------------
+all = ["xpool-li[nb]", "xpool-li[tox]", "xpool-li[yolo]", "xpool-li[vlm]", "xpool-li[llm]"]
+
+[project.urls]
+Homepage = "https://github.com/sebyone/xpool-li"
+
+[tool.hatch.build.targets.wheel]
+packages = ["xaipool_li"]
+
+[tool.hatch.build.targets.sdist]
+include = ["xaipool_li", "docs", "server", "tools", "requirements.in", "VERSION", "LICENSE", "README.md", "CHANGELOG.md"]
