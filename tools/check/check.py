@@ -46,6 +46,7 @@ def _tabella(righe: list[dict]) -> str:
         return "(no models)"
     colonne = [
         ("stadio", "stage"),
+        ("trasporto", "transport"),
         ("modello", "model"),
         ("device", "device"),
         ("caricabile", "loadable"),
@@ -56,6 +57,9 @@ def _tabella(righe: list[dict]) -> str:
         v = r.get(chiave, "")
         if isinstance(v, bool):
             return "yes" if v else "no"
+        if chiave == "modello" and not str(v).strip():
+            # remote (http) entries: the model name is decided by the server/app
+            return "(set by server)"
         return str(v)
 
     larghezze = {
@@ -82,19 +86,23 @@ def _tabella(righe: list[dict]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Show xpool-li's local models (nb/tox/yolo/vlm), "
-                    "via xaipool_li.modelli_disponibili().")
+        description="Show the models xpool-li can serve — local in-process "
+                    "(nb/tox/yolo/vlm) and, when their endpoint is configured, "
+                    "remote over HTTP (vlm-remoto/llm) — via "
+                    "xaipool_li.modelli_disponibili().")
     parser.add_argument(
         "--json", action="store_true",
         help="print the raw list as JSON instead of the table")
     parser.add_argument(
         "--solo-caricabili", action="store_true",
-        help="only the stages whose dependencies are importable here "
-             "(tries the import, does not load the weights)")
+        help="only the entries that would really start here: an in-process stage "
+             "whose dependencies are importable (tries the import, does not load "
+             "the weights), or an http entry whose endpoint is configured")
     parser.add_argument(
         "--config", metavar="FILE",
-        help="a config.json: the 'model' field reflects VLM_MODEL/TOX_MODEL/… "
-             "if set (the model configured by the app)")
+        help="a config.json: 'model' reflects VLM_MODEL/TOX_MODEL/… if set, and the "
+             "remote http entries (vlm-remoto/llm) appear when their endpoint "
+             "(VLM_REMOTO_URL/PAAI_LLM_CHAT_URL) is present")
     args = parser.parse_args(argv)
 
     try:

@@ -80,7 +80,7 @@ The scripts in the subfolders of `../nvidia-volta/` are **device-agnostic** (the
 prepare the weights, they don't choose GPU/CPU). From the CPU-only machine:
 
 ```bash
-cd xai/xaipool-li/server/nvidia-volta
+cd xai/xaipool-li/tools/install/nvidia-volta
 VENV=../../../../../aiasm/.venv ./naive-bayes/prepara.sh
 VENV=../../../../../aiasm/.venv ./xlmr-toxicity/prepara.sh
 VENV=../../../../../aiasm/.venv ./yolo-nudenet/prepara.sh

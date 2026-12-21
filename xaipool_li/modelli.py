@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 # Copyright (c) 2024-2026 Sebyone S.r.l. and the xpool-li contributors.
 
-"""The catalog of the local models that xaipool-li knows how to serve — **light**
+"""The catalog of the models that xaipool-li knows how to serve — **light**
 introspection (no torch).
 
 "Which models are there" is a question that must not cost the loading of the
@@ -10,14 +10,30 @@ data (`MODELLI`), aligned with the authoritative table in `docs/xaipool-li-refs.
 ("The models served"): importing this module does **not** pull in sklearn/torch/
 transformers/ultralytics, consistent with the package's lazy exposure.
 
+**Two transports, one catalog.** A model xaipool-li serves is either:
+
+- **in-process** (`trasporto="in-process"`): weights loaded in this process, run on
+  the machine's GPU/CPU and lent through the `ModelPool` — the cascade stages
+  `nb`/`tox`/`yolo`/`vlm`;
+- **remote over HTTP** (`trasporto="http"`): the model runs on another host (vLLM /
+  an AI-pool gateway / ollama) and xaipool-li reaches it with an HTTP/httpx client in
+  an OpenAI-shaped exchange — the external chat LLM (`LLMHandler`) and the optional
+  **remote** VLM. These are *logical* entries: they carry no Python weight dependency,
+  so the catalog lists them only when the app's `configuration` actually points at an
+  endpoint (otherwise a diagnostics UI would advertise a model that is not wired up).
+
+So the same `modelli_disponibili()` call reports both the models served **locally on
+this hardware** and those served by **remote hosts**, each tagged with its transport.
+
 Two readings of "available", both served:
 
-- **declared** (default): the models the component *knows* how to load, with their
-  metadata. `modelli_disponibili()` with no arguments;
-- **effective**: only those whose Python dependencies are importable *here and now*
-  (`solo_caricabili=True`): useful for a health-check that wants to know what would
-  really start on this machine. The check only tries the `import` of the packages, it
-  does not load weights nor touch the GPU.
+- **declared** (default): the models the component *knows* how to serve, with their
+  metadata. `modelli_disponibili()` with no arguments gives the in-process stages;
+  pass `config=...` to include the HTTP entries that the configuration wires up;
+- **effective** (`solo_caricabili=True`): only those that would really start here —
+  for an in-process stage, its Python dependencies are importable (the check only
+  tries the `import`, it does not load weights nor touch the GPU); for an HTTP entry,
+  its endpoint is configured. Useful for a health-check.
 
 Note: this is the catalog *of the component*. Which stages are actually **loaded in
 the pool** at runtime is told by the `ModelPool` (`stadi_caricati()`): they are
@@ -34,18 +50,20 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class ModelloInfo:
-    """A row of the catalog: what a stage is and what it needs, without loading
+    """A row of the catalog: what a model is and what it needs, without loading
     it. `modello` is the component's default; the app can configure a different
     one (e.g. `VLM_MODEL`), and `modelli_disponibili(config=...)` reflects it."""
 
-    stadio: str                       # the stage name in the pool: nb|tox|yolo|vlm
+    stadio: str                       # the stage/logical name: nb|tox|yolo|vlm|vlm-remoto|llm
     descrizione: str                  # what it does, in brief
-    modello: str                      # the component's default model/weights
+    modello: str                      # the component's default model/weights (or model name)
     fonte: str                        # where the weights come from (URL or method)
-    device: str                       # where it runs: "cpu" | "gpu-se-usabile"
-    dipendenze: tuple[str, ...]       # the Python packages the loader imports
+    device: str                       # where it runs: "cpu" | "gpu-se-usabile" | "remoto"
+    dipendenze: tuple[str, ...]       # the Python packages the loader imports (empty for http)
+    trasporto: str = "in-process"     # "in-process" (ModelPool) | "http" (remote host)
     nel_pool: bool = True             # whether `CARICATORI`/pool adds it (not the vlm: separate)
-    chiave_config: str = ""           # the config key that changes its model
+    chiave_config: str = ""           # the config key that changes its model name
+    chiave_endpoint: str = ""         # for trasporto="http": the config key that holds the URL
     note: str = ""
 
 
@@ -88,9 +106,40 @@ MODELLI: tuple[ModelloInfo, ...] = (
         fonte="https://huggingface.co/HuggingFaceTB/SmolVLM-256M-Instruct",
         device="gpu-se-usabile",
         dipendenze=("torch", "transformers"),
+        trasporto="in-process",
         nel_pool=False,            # loading (local vs remote) is arbitrated by the app
         chiave_config="VLM_MODEL",
         note="the app can configure a different one (e.g. SmolVLM-500M) via VLM_MODEL",
+    ),
+    # --- remote (HTTP) logical entries ------------------------------------------
+    # Served by another host, reached over HTTP/httpx in an OpenAI-shaped exchange.
+    # They carry no Python weight dependency; they are listed only when the app's
+    # configuration points at an endpoint (see modelli_disponibili). device="remoto".
+    ModelloInfo(
+        stadio="vlm-remoto",
+        descrizione="remote vision over HTTP (e.g. Qwen3-VL on vLLM)",
+        modello="",                # the remote server decides; the app may pin it via VLM_REMOTO_MODEL
+        fonte="remote vLLM/OpenAI-compatible endpoint",
+        device="remoto",
+        dipendenze=(),             # no in-process weights: an HTTP client is enough
+        trasporto="http",
+        nel_pool=False,            # arbitrated by the app, not added by CARICATORI
+        chiave_config="VLM_REMOTO_MODEL",
+        chiave_endpoint="VLM_REMOTO_URL",
+        note="alternative to the local vlm: same VLM prompts, served by a remote host",
+    ),
+    ModelloInfo(
+        stadio="llm",
+        descrizione="external chat LLM (constrained decoding), OpenAI-shaped",
+        modello="",                # chosen by the app / the remote server (LGX_LLM_* )
+        fonte="remote vLLM/OpenAI endpoint, AI-pool gateway, or local ollama",
+        device="remoto",
+        dipendenze=(),             # LLMHandler is stdlib-only; clients come from the injected provider
+        trasporto="http",
+        nel_pool=False,            # LLMHandler is a separate client, not a pool stage
+        chiave_config="LGX_LLM_MODEL",
+        chiave_endpoint="PAAI_LLM_CHAT_URL",
+        note="backends esterno/aipool/ollama; see LLMHandler and xaipool-li-refs.md",
     ),
 )
 
@@ -107,32 +156,53 @@ def _importabile(pacchetto: str) -> bool:
         return False
 
 
-def _caricabile(info: ModelloInfo) -> bool:
-    """Are all the stage's dependencies importable on this machine?"""
+def _endpoint_configurato(info: ModelloInfo, config: dict) -> bool:
+    """For an http entry: is its endpoint URL set in the configuration?"""
+    if not info.chiave_endpoint:
+        return False
+    return bool(str(config.get(info.chiave_endpoint) or "").strip())
+
+
+def _caricabile(info: ModelloInfo, config: dict) -> bool:
+    """Would this model really start here?
+
+    - in-process: all its Python dependencies are importable on this machine;
+    - http: its endpoint URL is configured (the remote host is reachable in principle;
+      a deep probe is the app's job, not the catalog's)."""
+    if info.trasporto == "http":
+        return _endpoint_configurato(info, config)
     return all(_importabile(p) for p in info.dipendenze)
 
 
 def modelli_disponibili(*, config: dict | None = None,
                         solo_caricabili: bool = False) -> list[dict]:
-    """The list of the local models that xaipool-li knows how to serve, as simple
-    dicts (serializable for a /health or a JSON response).
+    """The list of the models that xaipool-li knows how to serve — local
+    (in-process) and remote (HTTP) — as simple dicts (serializable for a /health or
+    a JSON response).
 
-    - `config`: if given, for each stage the `modello` field reflects the
-      corresponding config key (`VLM_MODEL`, `TOX_MODEL`, …) when it is set; this way
-      the list shows the model *actually configured* by the app, not just the
-      component's default.
-    - `solo_caricabili`: if True, keeps only the stages whose Python dependencies are
-      importable here and now (health "what would really start"). Does not load weights
-      nor touch the GPU — it only tries the import of the packages.
+    - `config`: if given, for each entry the `modello` field reflects the corresponding
+      config key (`VLM_MODEL`, `TOX_MODEL`, …) when it is set, so the list shows the
+      model *actually configured* by the app, not just the component's default. It is
+      also what wires up the **remote (http) entries**: those are included only when
+      their endpoint key (`VLM_REMOTO_URL`, `PAAI_LLM_CHAT_URL`) is present, so a
+      no-argument call returns just the in-process cascade stages.
+    - `solo_caricabili`: if True, keeps only the entries that would really start here —
+      an in-process stage whose Python dependencies are importable (health "what would
+      really start"; it only tries the import, no weights, no GPU), or an http entry
+      whose endpoint is configured.
 
     Each element: `stadio`, `descrizione`, `modello`, `fonte`, `device`,
-    `dipendenze` (list), `nel_pool`, `chiave_config`, `caricabile` (bool), `note`.
-    Does not raise.
+    `dipendenze` (list), `trasporto` ("in-process"|"http"), `nel_pool`,
+    `chiave_config`, `chiave_endpoint`, `caricabile` (bool), `note`. Does not raise.
     """
     config = config or {}
     fuori: list[dict] = []
     for info in MODELLI:
-        caricabile = _caricabile(info)
+        # An http entry with no endpoint configured is not "known to be served" here:
+        # skip it unless the configuration wires it up.
+        if info.trasporto == "http" and not _endpoint_configurato(info, config):
+            continue
+        caricabile = _caricabile(info, config)
         if solo_caricabili and not caricabile:
             continue
         modello = info.modello
@@ -147,8 +217,10 @@ def modelli_disponibili(*, config: dict | None = None,
             "fonte": info.fonte,
             "device": info.device,
             "dipendenze": list(info.dipendenze),
+            "trasporto": info.trasporto,
             "nel_pool": info.nel_pool,
             "chiave_config": info.chiave_config,
+            "chiave_endpoint": info.chiave_endpoint,
             "caricabile": caricabile,
             "note": info.note,
         })
@@ -156,5 +228,6 @@ def modelli_disponibili(*, config: dict | None = None,
 
 
 def modello_per(stadio: str) -> ModelloInfo | None:
-    """The catalog row of a stage (`nb`/`tox`/`yolo`/`vlm`), or None."""
+    """The catalog row of a model by name — the in-process stages
+    (`nb`/`tox`/`yolo`/`vlm`) or the http entries (`vlm-remoto`/`llm`) — or None."""
     return _PER_STADIO.get(stadio)

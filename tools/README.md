@@ -5,7 +5,13 @@ Copyright (c) 2024-2026 Sebyone S.r.l. and the xpool-li contributors.
 
 # xpool-li tools
 
-Command-line tools of the component.
+Command-line tools and helpers of the component.
+
+| folder | what it is |
+|---|---|
+| [`check/`](check/) | list the models xpool-li can serve (calls `modelli_disponibili()`) |
+| [`install/`](install/) | install & model-preparation, per hardware; the install scripts; the remote (vLLM) model servers. **Formerly `server/`.** |
+| [`examples/`](examples/) | runnable usage examples (pool, in-process OpenAI, LLM client, catalog) with READMEs |
 
 ## `check` — list the served models
 

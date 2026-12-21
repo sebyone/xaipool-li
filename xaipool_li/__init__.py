@@ -22,21 +22,24 @@ importing the individual modules (no flat imports):
   `CARICATORI`
 - **catalog** (light introspection, no torch): `modelli_disponibili`,
   `modello_per`, `ModelloInfo`, `MODELLI`
-- **LLM client** (light: only stdlib + `aicommons`, no torch — it is the
+- **in-process OpenAI interface** (light: stdlib only — an OpenAI-shaped
+  `chat.completions.create(...)` served from the pool, no HTTP): `InProcessAI`,
+  `ChatCompletion`, `ADATTATORI`, `OpenAIAPIError`, `ModelNotFound`, `CapacityError`
+- **LLM client** (light: **stdlib only**, no torch and **no aicommons** — it is the
   constrained-decoding chat client of ai-ask, with cache and the three backends
-  esterno/aipool/ollama): `LLMHandler`, `imposta_osservatore`, `reset_call_trace`,
-  `get_call_trace`, `backend_attivo`
+  esterno/aipool/ollama): `LLMHandler`, `imposta_osservatore`, `imposta_provider_llm`,
+  `reset_call_trace`, `get_call_trace`, `backend_attivo`
 - **models** (heavy: they pull in torch/transformers/sklearn/ultralytics only when
   you name them): `NaiveBayes`, `normalize`, `ToxicityClassifier`, `YoloCV`,
   `VLM`, `DEVICE`
 
 Both the models and the LLM client are exposed **lazily** (PEP 562
 `__getattr__`): importing `xaipool_li` or taking `ModelPool`/`NUDITY_CLASSES`
-from it does **not** load torch, nor pull in `aicommons`; the optional
-dependencies are imported only when the symbol is actually used. This way a test
-or a host that skips a stage — or that never uses the LLM client — can import the
-package without installing that stage's (or the `llm`) extra. `aicommons` is thus
-needed only to actually use `LLMHandler`.
+from it does **not** load torch; the heavy model extras are imported only when the
+symbol is actually used. The LLM client is now **standalone**: its `esterno` and
+`aipool` backends get their model clients from a factory the host injects with
+`imposta_provider_llm` (in the monorepo, a factory over `aicommons`), so the
+package no longer depends on `aicommons` at all. `ollama` needs no provider.
 """
 
 from __future__ import annotations
@@ -57,10 +60,23 @@ from xaipool_li.caricatori import (
 from xaipool_li.modelli import (
     modelli_disponibili, modello_per, ModelloInfo, MODELLI,
 )
+# In-process OpenAI-shaped interface over the pool (no HTTP). Standard library
+# only: adapters touch torch/PIL only via the already-loaded model at call time.
+from xaipool_li.openai_api import (
+    InProcessAI, ChatCompletion, ADATTATORI,
+    OpenAIAPIError, ModelNotFound, CapacityError,
+)
+# Replication & load-balancing across several instances: DESIGN ONLY (contracts,
+# not implemented). Stdlib + typing; importing it pulls nothing heavy.
+from xaipool_li.scaling import (
+    Replica, ReplicaRegistry, Balancer, BalancingStrategy, FailoverPolicy,
+    ReplicaState, ModelCapacity, Health, Request,
+    ScalingError, NoReplicaAvailable, ReplicaUnreachable,
+)
 # --- Optional symbols: exposed lazily (loaded on first use only). ------------
-# The heavy models load torch/sklearn/... on use; the LLM client pulls in
-# `aicommons` (the `llm` extra) on use. Keeping both lazy lets the core import
-# without any optional extra installed.
+# The heavy models load torch/sklearn/... on use. The LLM client is stdlib-only
+# (no aicommons): its clients come from the injected provider. Keeping the models
+# lazy lets the core import without any heavy extra installed.
 # Map: public name -> (package module, attribute in the module).
 _PIGRI = {
     "NaiveBayes": ("naive_bayes", "NaiveBayes"),
@@ -69,10 +85,11 @@ _PIGRI = {
     "YoloCV": ("yolo_cv", "YoloCV"),
     "VLM": ("vlm", "VLM"),
     "DEVICE": ("vlm", "DEVICE"),
-    # LLM client (needs the `llm` extra: aicommons). Lazy so the core imports
-    # without it; `ollama` is in turn pulled only by LLMHandler's ollama branch.
+    # LLM client (stdlib-only; its model clients come from the injected provider,
+    # `ollama` is pulled only by LLMHandler's ollama branch).
     "LLMHandler": ("llm", "LLMHandler"),
     "imposta_osservatore": ("llm", "imposta_osservatore"),
+    "imposta_provider_llm": ("llm", "imposta_provider_llm"),
     "reset_call_trace": ("llm", "reset_call_trace"),
     "get_call_trace": ("llm", "get_call_trace"),
     "backend_attivo": ("llm", "backend_attivo"),
@@ -104,7 +121,12 @@ __all__ = [
     "SAFETY_PROMPT", "TESTO_LEGGIBILE_PROMPT",
     "carica_nb", "carica_tox", "carica_yolo", "carica_vlm_locale", "CARICATORI",
     "modelli_disponibili", "modello_per", "ModelloInfo", "MODELLI",
-    "LLMHandler", "imposta_osservatore", "reset_call_trace", "get_call_trace",
-    "backend_attivo",
+    "InProcessAI", "ChatCompletion", "ADATTATORI",
+    "OpenAIAPIError", "ModelNotFound", "CapacityError",
+    "Replica", "ReplicaRegistry", "Balancer", "BalancingStrategy", "FailoverPolicy",
+    "ReplicaState", "ModelCapacity", "Health", "Request",
+    "ScalingError", "NoReplicaAvailable", "ReplicaUnreachable",
+    "LLMHandler", "imposta_osservatore", "imposta_provider_llm",
+    "reset_call_trace", "get_call_trace", "backend_attivo",
     "NaiveBayes", "normalize", "ToxicityClassifier", "YoloCV", "VLM", "DEVICE",
 ]

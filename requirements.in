@@ -40,12 +40,10 @@ pillow
 numpy
 
 # --- LLM client (xaipool_li.LLMHandler) ------------------------------------
-# Lightweight: stdlib + aicommons. Needed ONLY for the LLM client, not for the
-# torch model stages. `aicommons` is NOT a standalone repo: it is a package
-# inside the pertineo_agentic monorepo (installing that project provides the
-# `aicommons` top-level package). In local development, prefer an editable
-# install of the sibling checkout instead.
-aicommons @ git+https://github.com/sebyone/pertineo_agentic.git@v5.2.4
+# The LLM client is stdlib only: it has NO dependency to lock. Its esterno/aipool
+# model clients come from a factory the host injects with imposta_provider_llm
+# (in the pertineo_agentic monorepo, a factory over aicommons — not a dependency
+# of this package). The only backend with a package is ollama, optional:
 # ollama                 # only for LGX_LLM_BACKEND=ollama
 
 # --- optional --------------------------------------------------------------

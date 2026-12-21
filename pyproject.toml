@@ -1,15 +1,13 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2024-2026 Sebyone S.r.l. and the xpool-li contributors.
+
 [build-system]
 requires = ["hatchling>=1.21"]
 build-backend = "hatchling.build"
 
-# The `llm` extra pins aicommons by a git URL (direct reference); hatchling
-# requires this flag to allow such references in project metadata.
-[tool.hatch.metadata]
-allow-direct-references = true
-
 [project]
 name = "xpool-li"
-version = "0.1.1"
+version = "0.1.2"
 description = "Local in-process models behind a package interface: a ModelPool that lends N model instances per stage to request threads, the text+image moderation cascade stages (nb/tox/yolo/vlm), device selection with a real CUDA probe, and a lightweight constrained-decoding LLM client. The local counterpart of a remote AI pool: the models never leave the process."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -18,9 +16,19 @@ license-files = ["LICENSE"]
 authors = [{ name = "Sebyone S.r.l. — development team", email = "developers@sebyone.it" }]
 keywords = ["model-pool", "in-process", "moderation", "cascade", "torch", "cuda", "constrained-decoding", "llm-client"]
 classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)",
+  "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3 :: Only",
   "Topic :: Scientific/Engineering :: Artificial Intelligence",
   "Topic :: Software Development :: Libraries",
+  "Typing :: Typed",
 ]
 # The CORE has NO mandatory runtime dependency beyond the standard library:
 # the ModelPool, device selection (dispositivo/cuda_funziona), the detector
@@ -33,7 +41,7 @@ dependencies = []
 # --- torch base (shared by every model stage) ------------------------------
 # cu126 has the kernels for sm_70 (Volta) and up. CPU-only: install torch without
 # the CUDA index (dispositivo() falls back to cpu). Blackwell (sm_100/sm_120):
-# use torch>=2.7 built for cu128 — see server/nvidia-blackwell/README.md.
+# use torch>=2.7 built for cu128 — see tools/install/nvidia-blackwell/README.md.
 torch = ["torch>=2.6", "torchvision>=0.21", "pillow", "numpy"]
 
 # --- text stage: nb (Naive Bayes) ------------------------------------------
@@ -49,18 +57,33 @@ yolo = ["xpool-li[torch]", "ultralytics", "nudenet", "opencv-python"]
 vlm = ["xpool-li[torch]", "transformers<5", "transformers-cfg", "huggingface-hub"]
 
 # --- LLM client (xaipool_li.LLMHandler) ------------------------------------
-# aicommons is a package inside the pertineo_agentic monorepo (no standalone
-# repo); installing that project provides the `aicommons` top-level package.
-llm = ["aicommons @ git+https://github.com/sebyone/pertineo_agentic.git@v5.2.4"]
+# The LLM client is now **standalone**: stdlib only, no aicommons. Its `esterno`
+# and `aipool` backends get their model clients from a factory the host injects
+# with `imposta_provider_llm` (in the monorepo, a factory over aicommons — that is
+# where that code lives, so it is not duplicated here). The `ollama` backend pulls
+# only the `ollama` package at use. So this extra has no hard requirement; it is
+# kept (empty) so `pip install "xpool-li[llm]"` still resolves. Add `ollama` here
+# yourself if you use that backend. See README > LLM client.
+llm = []
 
 # --- everything (all model stages + the LLM client) ------------------------
 all = ["xpool-li[nb]", "xpool-li[tox]", "xpool-li[yolo]", "xpool-li[vlm]", "xpool-li[llm]"]
 
+# URLs rendered on the PyPI project page.
 [project.urls]
 Homepage = "https://github.com/sebyone/xpool-li"
+Repository = "https://github.com/sebyone/xpool-li"
+Changelog = "https://github.com/sebyone/xpool-li/blob/main/CHANGELOG.md"
+Issues = "https://github.com/sebyone/xpool-li/issues"
 
 [tool.hatch.build.targets.wheel]
+# Pure-Python package: a single universal wheel (py3-none-any). The py.typed
+# marker ships inside the package so downstream type-checkers honour the
+# annotations.
 packages = ["xaipool_li"]
 
 [tool.hatch.build.targets.sdist]
-include = ["xaipool_li", "docs", "server", "tools", "requirements.in", "VERSION", "LICENSE", "README.md", "CHANGELOG.md"]
+# The sdist carries the sources plus the docs, the tools/install guides, the
+# tools, the flat requirements and the project metadata files. Tests are
+# developer-only (gitignored) and are NOT shipped: consumers do not run them.
+include = ["xaipool_li", "docs", "tools", "requirements.in", "VERSION", "LICENSE", "CHANGELOG.md", "README.md"]

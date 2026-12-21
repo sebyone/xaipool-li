@@ -10,8 +10,14 @@ logger = logging.getLogger(__name__)
 @lru_cache(maxsize=1)
 def cuda_funziona() -> bool:
     """Is CUDA really usable? is_available() returns True even when the torch
-    build has no kernels for the GPU (V100, sm_70): so we try an operation."""
-    import torch
+    build has no kernels for the GPU (V100, sm_70): so we try an operation.
+
+    torch is an optional extra: on a core-only install it is absent, which is a
+    clean "no GPU" — fall back to CPU rather than raising."""
+    try:
+        import torch
+    except ModuleNotFoundError:
+        return False
 
     if not torch.cuda.is_available():
         return False

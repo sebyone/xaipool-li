@@ -1,0 +1,148 @@
+# Build the sdist + universal wheel for xpool-li and publish them to PyPI.
+#
+# xpool-li is a PURE-PYTHON project (the core is standard-library only; the model
+# stages and the LLM client are optional runtime extras, not build dependencies).
+# So there is nothing to compile: one `python -m build` produces a source
+# distribution and a single universal wheel (py3-none-any) that runs on every
+# platform and Python >= 3.10. No cibuildwheel, no per-OS/per-arch matrix.
+#
+# Publishing uses PyPI Trusted Publishing (OIDC) — no API token is stored in the
+# repository — and uploads PEP 740 digital attestations (provenance) alongside
+# the files.
+#
+# Release flow:
+#   1. Bump the version in VERSION, pyproject.toml ([project] version) and
+#      CLAUDE.md, add a CHANGELOG entry (see CLAUDE.md > Versioning).
+#   2. Tag and push:  git tag vX.Y.Z && git push origin vX.Y.Z
+#   3. Publish a GitHub Release for that tag (this triggers the publish job).
+#      The release tag MUST read vX.Y.Z and match the version in VERSION /
+#      pyproject.toml, or the `verify` job fails the run before anything builds.
+#      A manual run (workflow_dispatch) only tests + builds + checks; it does not
+#      publish.
+#
+# One-time setup on PyPI (https://pypi.org/manage/account/publishing/):
+#   add a "pending publisher" for project `xpool-li`, owner `sebyone`,
+#   repository `xpool-li`, workflow `publish_pypi.yml`, environment `pypi`.
+#
+# Hardening note: for maximum supply-chain safety, pin each third-party action to
+# a full commit SHA (e.g. `actions/checkout@<40-hex-sha>  # v4.2.2`). They are
+# left at major-version tags here for readability; pin them when a SHA is
+# available in your environment.
+
+name: Publish to PyPI
+
+on:
+  release:
+    types: [published]
+  # Allow a manual run from the Actions tab to test + build + check without
+  # publishing.
+  workflow_dispatch:
+
+# Default to read-only; jobs that need more request it explicitly.
+permissions:
+  contents: read
+
+# Never run two publishes of the same ref at once.
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # --- 1. version/tag gate + tests -------------------------------------------
+  verify:
+    name: Verify version/tag + run tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # On a Release, the tag must be vX.Y.Z and must equal the packaged version.
+      # (Skipped on workflow_dispatch, which has no release tag.)
+      - name: Check release tag matches the packaged version
+        if: github.event_name == 'release'
+        run: |
+          set -euo pipefail
+          file_version="$(tr -d '[:space:]' < VERSION)"
+          pyproject_version="$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -1)"
+          tag="${GITHUB_REF_NAME}"
+          echo "VERSION file     : ${file_version}"
+          echo "pyproject.toml   : ${pyproject_version}"
+          echo "release tag      : ${tag}"
+          if [ "${file_version}" != "${pyproject_version}" ]; then
+            echo "::error::VERSION (${file_version}) != pyproject.toml (${pyproject_version})"
+            exit 1
+          fi
+          if [ "${tag}" != "v${file_version}" ]; then
+            echo "::error::release tag '${tag}' does not match 'v${file_version}'"
+            exit 1
+          fi
+
+      # The core must import WITHOUT pulling torch (PEP 562 lazy exposure).
+      - name: Core imports without torch
+        run: |
+          python -c "import sys, xaipool_li; \
+            assert 'torch' not in sys.modules, 'importing xaipool_li must not load torch'; \
+            print('core import OK, device =', xaipool_li.dispositivo())"
+
+      # Stdlib unittest suite (fake models, no torch, no pytest).
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+
+  # --- 2. build the distributions --------------------------------------------
+  build:
+    name: Build sdist + wheel
+    needs: [verify]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Pure Python: one build produces the sdist and the universal wheel.
+      - name: Build distributions
+        run: pipx run build
+
+      # Validate the rendered metadata (long description, classifiers, no stray
+      # direct references) before anything is uploaded.
+      - name: Check distributions
+        run: pipx run twine check --strict dist/*
+
+      - name: Upload distribution artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: ./dist/*
+
+  # --- 3. publish (only on a real GitHub Release) ----------------------------
+  publish:
+    name: Publish to PyPI
+    # Only publish on an actual GitHub Release; a manual dispatch just
+    # verifies/builds/checks.
+    if: github.event_name == 'release'
+    needs: [build]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/xpool-li/
+    permissions:
+      id-token: write  # required for Trusted Publishing (OIDC) + attestations
+    steps:
+      - name: Download the built distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          # Upload PEP 740 attestations (provenance) with the files. This is the
+          # action default; set explicitly so the intent is clear.
+          attestations: true
+        # Uses OIDC; no username/password or token needed once the PyPI
+        # trusted publisher is configured for this repo + workflow.

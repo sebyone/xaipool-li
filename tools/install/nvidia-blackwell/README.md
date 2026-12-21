@@ -84,7 +84,7 @@ prepare the weights, they don't choose GPU/CPU nor the torch build). From a Blac
 machine, after putting torch cu128 in the venv:
 
 ```bash
-cd xai/xaipool-li/server/nvidia-volta
+cd xai/xaipool-li/tools/install/nvidia-volta
 VENV=../../../../../aiasm/.venv ./naive-bayes/prepara.sh
 VENV=../../../../../aiasm/.venv ./xlmr-toxicity/prepara.sh
 VENV=../../../../../aiasm/.venv ./yolo-nudenet/prepara.sh
@@ -95,3 +95,23 @@ GPU vs CPU is decided by the runtime: with torch cu128 the CUDA probe succeeds a
 YOLO/VLM use the GPU. If you see "no kernel image", the torch build is not cu128 —
 reinstall as above. With a B200 (plenty of VRAM) it makes sense to raise the workers
 per stage in `aiasm`'s `config.json`.
+
+## Remote models served here (vLLM, over HTTP)
+
+The same **remote** models as Ampere — the `llm`/`vlm-remoto` logical models and the
+retrieval services — served by vLLM on a Blackwell card. **Same models, same scripts**
+as [`../nvidia-ampere/`](../nvidia-ampere/); only the build is newer (**CUDA 12.8+,
+torch ≥ 2.7 cu128, a Blackwell-capable vLLM**). Each subfolder here documents that and
+reuses the Ampere `prepara.sh`.
+
+| subfolder | model (default) | role | port |
+|---|---|---|---|
+| [`qwen3/`](qwen3/) | `Qwen/Qwen3-8B` | remote chat `llm` | 8001 |
+| [`qwen3-vl/`](qwen3-vl/) | `Qwen/Qwen3-VL-8B-Instruct` | remote `vlm-remoto` | 8002 |
+| [`embedding/`](embedding/) | `Qwen/Qwen3-Embedding-0.6B` | embeddings | 8003 |
+| [`reranking/`](reranking/) | `Qwen/Qwen3-Reranker-0.6B` | reranking | 8004 |
+
+```bash
+# from a Blackwell-ready venv (torch cu128 + Blackwell vLLM), reusing the Ampere script:
+VENV=/path/to/blackwell-venv ../nvidia-ampere/qwen3/prepara.sh --serve
+```

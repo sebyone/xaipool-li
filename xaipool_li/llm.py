@@ -3,25 +3,30 @@
 
 """Chat-model client for constrained decoding (the LGX client of ai-ask).
 
-Moved here from `ai-ask/src/core/llm_handler.py` to remove the duplicate: it was
-an LLM client parallel to `aicommons.modelli`/`aicommons.aipool`. It lives in
-**xpool-li** (the home of the model clients) but is **lightweight**: standard
-library only plus `aicommons`, no torch. Importing `xaipool_li` does not pull it
-in (it is exposed lazily, like the heavy models); and this module in turn imports
-`ollama` only on the ollama branch. So ai-ask can import `xaipool_li` without
-inheriting torch.
+Moved here from `ai-ask/src/core/llm_handler.py` to remove the duplicate. It lives
+in **xpool-li** (the home of the model clients) and is **lightweight: standard
+library only** — no torch, and **no `aicommons`**. Importing `xaipool_li` does not
+pull it in (it is exposed lazily, like the heavy models); and this module in turn
+imports `ollama` only on the ollama branch. So a host can import `xaipool_li`
+without inheriting torch or aicommons.
 
-Three backends, with the **external model's response shape (OpenAI/vLLM) as the
-reference**: `esterno` (via `aicommons.modelli`, PAAI_LLM_CHAT_*), `aipool`
-(`aicommons.aipool`) and `ollama` (local). aipool already answers in OpenAI shape;
-ollama is aligned (`_ollama_a_openai`). A single extractor brings all three to
-`(text, token_in, token_out, duration_ns)`.
+Three backends, all speaking HTTP in the **external model's response shape
+(OpenAI/vLLM) as the reference**: `esterno` (a remote vLLM/OpenAI text model,
+PAAI_LLM_CHAT_*), `aipool` (an asynchronous AI-pool gateway) and `ollama` (local).
+aipool already answers in OpenAI shape; ollama is aligned (`_ollama_a_openai`). A
+single extractor brings all three to `(text, token_in, token_out, duration_ns)`.
+
+**The clients are injected, not imported here.** Building the `esterno`/`aipool`
+clients is the one thing that used to tie this module to the host's `aicommons`.
+To keep xaipool-li standalone, the host registers a factory with
+`imposta_provider_llm(factory)` (parallel to `imposta_osservatore`); in the
+`pertineo_agentic` monorepo that factory wraps `aicommons.modelli`/`aicommons.aipool`,
+the sole home of that code. Without a provider the `esterno`/`aipool` backends raise
+a clear error, while `ollama` works unconfigured. The `llm` extra is therefore
+**empty** (kept so `pip install "xpool-li[llm]"` resolves).
 
 Metrics (tokens, duration) do not belong to this package: they are injected with
-`imposta_osservatore(fn)`; ai-ask wires its `Statistics` here. Default: no-op.
-
-Note: `aicommons` is an optional dependency, declared under the `llm` extra. The
-torch model stages do not need it — only this LLM client does.
+`imposta_osservatore(fn)`; the host wires its `Statistics` here. Default: no-op.
 """
 
 from __future__ import annotations
@@ -35,10 +40,48 @@ import time
 import base64
 import json
 
-from typing import Callable
+from typing import Any, Callable
 
-from aicommons.aipool  import AIPoolClient
-from aicommons.modelli import ClientChat, chat_da_env
+
+# -- LLM provider (injectable) ------------------------------------------------
+# The `esterno` and `aipool` backends need a chat client (an external vLLM/OpenAI
+# model, or the async AI pool). Building those clients is the ONE thing that used
+# to tie this package to the host's `aicommons`. To keep xaipool-li standalone
+# (stdlib-only, importable without aicommons), the host injects a FACTORY that
+# builds them; without it, those two backends raise a clear error, while `ollama`
+# keeps working with no injection.
+#
+# The factory signature is: (kind: str, **kw) -> client, where `kind` is one of:
+#   * "esterno"     -> a chat client for the text model (prefix PAAI_LLM_CHAT),
+#                      or None if its URL is not configured;
+#   * "esterno_vl"  -> a chat client for the vision model (prefix PAAI_LLM_VL),
+#                      or None if not configured;
+#   * "aipool"      -> an AI-pool client, built with kw `url` and `timeout`.
+# The returned client must expose the small interface LLMHandler uses: `.chat(...)`
+# and `.modello` (external), or `.chat(model, messages, **params)` and `.status()`
+# (aipool). In the monorepo the factory wraps aicommons (modelli/aipool); that is
+# where the sole copy of that code lives — no duplication here.
+_provider_llm: "Callable[..., Any] | None" = None
+
+
+def imposta_provider_llm(factory: "Callable[..., Any] | None") -> None:
+    """Register (or remove, with None) the factory that builds the LLM clients for
+    the `esterno`/`aipool` backends. It keeps the package pure: the model clients
+    (and their dependency on the host's aicommons) belong to the app."""
+    global _provider_llm
+    _provider_llm = factory
+
+
+def _costruisci_client(kind: str, **kw):
+    """Build a backend client via the injected factory, or fail with a message that
+    says how to inject it. `ollama` does not go through here."""
+    if _provider_llm is None:
+        raise RuntimeError(
+            f"LLM backend needs a client for {kind!r} but no provider is injected. "
+            "Call xaipool_li.imposta_provider_llm(factory) at startup (the monorepo "
+            "wires one over aicommons in aiask's llm_handler facade), or use the "
+            "'ollama' backend, which needs no provider.")
+    return _provider_llm(kind, **kw)
 
 
 # -- metrics observer (injectable) -------------------------------------------
@@ -205,27 +248,27 @@ class LLMHandler:
         if skip in ("1", "true", "yes", "on"):
             pass
         elif self.backend == "esterno":
-            # External AI model (vLLM/OpenAI), via aicommons.modelli. chat_da_env
-            # reads PAAI_LLM_CHAT_* (URL, MODEL, TRANSPORT, key, timeout); None if
-            # the URL is not configured.
-            cliente = chat_da_env(prefisso="PAAI_LLM_CHAT")
+            # External AI model (vLLM/OpenAI). The injected provider builds the
+            # client from PAAI_LLM_CHAT_* (URL, MODEL, TRANSPORT, key, timeout);
+            # None if the URL is not configured.
+            cliente = _costruisci_client("esterno")
             assert cliente is not None, "PAAI_LLM_CHAT_URL must be set when LGX_LLM_BACKEND=esterno."
             self.__llm_client = cliente
             self.__llm = self.__chat_esterno
-            logging.info("External model %s via aicommons.modelli (PAAI_LLM_CHAT_*)",
+            logging.info("External model %s via injected provider (PAAI_LLM_CHAT_*)",
                          cliente.modello)
             # Image guard: the external text model does not read images. A second
             # chat client on the VISION model (PAAI_LLM_VL_*), which accepts the
             # same multimodal messages and the constrained schema. Built only if
             # configured; otherwise an image call will say so.
-            self.__vl_client = chat_da_env(prefisso="PAAI_LLM_VL")
+            self.__vl_client = _costruisci_client("esterno_vl")
             if self.__vl_client is not None:
                 logging.info("External vision model %s (PAAI_LLM_VL_*)",
                              self.__vl_client.modello)
         elif self.backend == "aipool":
             aipool_url = os.getenv("LGX_AIPOOL_URL", "")
             assert aipool_url != "", "LGX_AIPOOL_URL must be set when LGX_LLM_BACKEND=aipool."
-            self.__llm_client = AIPoolClient(aipool_url, timeout=timeout)
+            self.__llm_client = _costruisci_client("aipool", url=aipool_url, timeout=timeout)
             self.__llm = self.__chat_aipool
             try:
                 stato = self.__llm_client.status()

@@ -1,0 +1,101 @@
+xpool-li — TODO / roadmap
+=========================
+Things to do and things we would like to do. Grouped by theme, each item with a
+short rationale and the surface it touches. Status tags: [ ] planned,
+[~] partially there (design/stub exists), [x] done. Keep this file updated as
+items move.
+
+Current version: 0.1.2
+
+
+1. Meta-descriptor model wrappers (no per-model wrapper)
+-------------------------------------------------------
+[ ] Drive each stage's adapter from a META-DESCRIPTOR file instead of writing a
+    bespoke Python wrapper per model.
+    - Today: xaipool_li/openai_api.py has one hand-written adapter per stage
+      (_adatta_tox / _adatta_nb / _adatta_yolo / _adatta_vlm in ADATTATORI), and
+      xaipool_li/caricatori.py has a loader per stage. Adding a model means
+      adding code.
+    - Want: a declarative descriptor (TOML/JSON/YAML) that specializes a GENERIC
+      wrapper to a model — names the task kind, the input mapping (which message
+      parts / image parts feed the model), the call signature (method name +
+      kwargs), the output projection into the OpenAI-shaped result, the token
+      accounting (tokenizer attr vs. estimate), and the resource hints.
+    - Keep the Italian public identifiers; register descriptors through the
+      existing registra_adattatore / registra_modello hooks so the generic
+      wrapper resolves a descriptor at load time.
+    - Benefit: new models (local or remote) onboard by config, not by code; the
+      catalog (modelli.py) can carry the descriptor reference per entry.
+
+
+2. Injectable usage-metering + authorization object
+----------------------------------------------------
+[ ] Define an interface for an object the host INJECTS to (a) count usage and
+    (b) authorize use of a model — parallel to imposta_osservatore /
+    imposta_provider_llm (clean injection, no aicommons, stdlib-only).
+    - Metering: per call, record model, tokens in/out (real where a tokenizer
+      exists, estimated+flagged otherwise — Usage.estimated already carries
+      this), wall time, and model-specific returned data (counts, scores). One
+      place, not scattered.
+    - Authorization: a gate consulted before a lease is granted / an adapter runs
+      — "is this caller allowed to use this model right now?" (quota, tenant,
+      feature flag). Returns allow/deny with a reason; denial surfaces as a clear
+      typed error (sibling of CapacityError), never a silent pass.
+    - Shape it as a Protocol (like scaling.py's contracts) so hosts implement it;
+      provide a no-op default so the core keeps working unconfigured.
+    - Wire-in points: ModelPool.lease (authorize), openai_api adapters (meter),
+      and the existing observer signature (token_in, token_out, durata_ns).
+
+
+3. Pool architecture + resource optimization
+--------------------------------------------
+[ ] Improve ModelPool (xaipool_li/pool.py) and how it uses hardware.
+    - Per-stage instance counts chosen from real resource limits (VRAM/CPU), not
+      a fixed N; expose the knobs and document them.
+    - Fairness / priority across stages under contention (today it is a plain
+      Queue + lease timeout -> PoolExhausted).
+    - Richer stats for capacity planning: utilization, queue depth over time,
+      p50/p95 wait and busy (PoolStats currently snapshots wait vs busy time).
+    - Optional lazy / on-demand instantiation and idle eviction to free memory
+      when a stage is cold; warm-up hooks.
+    - Backpressure signals the OpenAI facade can turn into a 429-equivalent
+      early, before timeout.
+
+
+4. Model benchmarking
+---------------------
+[ ] Define benchmarking harnesses for the models/stages.
+    - Throughput + latency per stage at N instances (sweep concurrency), with
+      real vs estimated token accounting.
+    - Quality fixtures per stage (nb/tox/yolo/vlm) with expected outputs, run via
+      stdlib unittest (no torch in CI; real-model runs behind an opt-in marker).
+    - Resource profile: peak VRAM/RAM per instance, cost of copy() sharing.
+    - Emit a comparable report (model x hardware) to guide instance counts and
+      the tools/install hardware profiles.
+    - Land it under tools/ (e.g. tools/bench/) with READMEs, like tools/examples.
+
+
+5. Complete the distributed, scalable architecture (failover + performance)
+---------------------------------------------------------------------------
+[~] Implement xaipool_li/scaling.py — today it is DESIGN ONLY (Protocol/ABC with
+    NotImplementedError bodies: Replica, ReplicaRegistry, Balancer,
+    BalancingStrategy, FailoverPolicy; value objects ReplicaState, ModelCapacity,
+    Health, Request; errors NoReplicaAvailable, ReplicaUnreachable).
+    - Replicate a model across instances/hosts and balance requests by live
+      capacity (ModelCapacity.free) and health.
+    - Failover: detect ReplicaUnreachable, re-route per FailoverPolicy, recover.
+    - Keep the contract shapes stable so callers don't change when scaling 1->N.
+    - Integrate with (2)'s metering so balancing sees real load, and with the
+      remote vLLM servers under tools/install (qwen3/qwen3-vl/embedding/
+      reranking) as first balanced backends.
+    - Do NOT quietly fill the stubs — implement behind the existing interfaces,
+      with tests, when prioritized.
+
+
+Cross-cutting / smaller
+-----------------------
+[x] Publishing: version/tag gate + pre-publish tests + PEP 740 attestations in
+    .github/workflows/publish_pypi.yml; tests/ dropped from the sdist.
+[ ] Descriptor + metering docs in docs/ once (1) and (2) land.
+[ ] Example under tools/examples showing an injected meter/authorizer once (2)
+    lands.

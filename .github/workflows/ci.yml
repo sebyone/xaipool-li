@@ -1,0 +1,84 @@
+# Continuous integration: smoke-test and package xpool-li on every push / PR to
+# main.
+#
+# xpool-li is pure Python, so CI is light. Two jobs:
+#   - import: on a matrix of supported Pythons, install the CORE only (no extras)
+#     and prove the package imports without pulling torch — the lazy-exposure
+#     contract from CLAUDE.md — then run the availability check tool.
+#   - package: build the sdist + universal wheel and validate the metadata with
+#     twine, the same build the release workflow (publish_pypi.yml) ships, so
+#     packaging breakage is caught here rather than at release time.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  import:
+    name: Core import (py ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      # Install the CORE only (stdlib). No extras, so torch is NOT installed.
+      - name: Install (core only)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install .
+
+      # The package must import, report a device, and list its catalog WITHOUT
+      # importing torch — the lazy-exposure guarantee (PEP 562).
+      - name: Smoke check (no torch pulled)
+        run: |
+          python - <<'PY'
+          import sys, xaipool_li
+          print("device:", xaipool_li.dispositivo())
+          print("catalog:", len(xaipool_li.modelli_disponibili()), "stages")
+          assert "torch" not in sys.modules, "importing xaipool_li must not load torch"
+          print("OK: core imports without torch")
+          PY
+
+      - name: Availability check tool
+        run: python tools/check/check.py --json
+
+      # The in-process OpenAI-shaped facade and its pool-backed concurrency are
+      # tested with fake models (stdlib unittest, no torch, no pytest).
+      - name: In-process OpenAI API tests
+        run: python -m unittest tests.test_openai_api -v
+
+  package:
+    name: Build sdist + wheel + twine check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build distributions
+        run: pipx run build
+
+      - name: Check distributions
+        run: pipx run twine check --strict dist/*
+
+      - name: Upload distribution artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-dist
+          path: ./dist/*

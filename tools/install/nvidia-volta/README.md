@@ -61,7 +61,7 @@ an **idempotent** `prepara.sh` script (downloads/trains only what is missing):
 | [`smolvlm/`](smolvlm/) | `vlm` local | SmolVLM-Instruct (500M on aiasm) | GPU |
 
 ```bash
-cd xai/xaipool-li/server/nvidia-volta
+cd xai/xaipool-li/tools/install/nvidia-volta
 VENV=../../../../../aiasm/.venv ./naive-bayes/prepara.sh
 VENV=../../../../../aiasm/.venv ./xlmr-toxicity/prepara.sh
 VENV=../../../../../aiasm/.venv ./yolo-nudenet/prepara.sh

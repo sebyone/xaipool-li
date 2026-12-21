@@ -33,7 +33,7 @@ The scripts in the subfolders of `../nvidia-volta/` are card-agnostic (they prep
 the weights, they don't choose GPU/CPU). From an RTX workstation:
 
 ```bash
-cd xai/xaipool-li/server/nvidia-volta
+cd xai/xaipool-li/tools/install/nvidia-volta
 VENV=../../../../../aiasm/.venv ./naive-bayes/prepara.sh
 VENV=../../../../../aiasm/.venv ./xlmr-toxicity/prepara.sh
 VENV=../../../../../aiasm/.venv ./yolo-nudenet/prepara.sh

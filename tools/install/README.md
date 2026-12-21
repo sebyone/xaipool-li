@@ -3,19 +3,43 @@ SPDX-License-Identifier: MPL-2.0
 Copyright (c) 2024-2026 Sebyone S.r.l. and the xpool-li contributors.
 -->
 
-# xpool-li/server/ — preparing the in-process models, per hardware
+# xpool-li/tools/install/ — install & prepare models, per hardware
 
-`xaipool-li` loads its models **inside the application process** (today only
-`aiasm`), on the machine's GPU. This folder gathers, **per reference hardware**, how
-to **obtain and prepare** the weights of each model in the cascade, so the first
-startup does not download them on the fly and you know exactly which version runs on
-which card.
+Installation and model-preparation helpers for xaipool-li. This folder gathers,
+**per reference hardware**, how to **obtain and prepare** every model xaipool-li uses:
+the **in-process** cascade (weights loaded in the application process, on the GPU/CPU)
+and the **remote** models it reaches over HTTP (served by vLLM on this host or on the
+LAN). It also carries the top-level **install scripts** (prerequisite check, install,
+install-service).
 
-> **What is NOT here.** These are not HTTP servers: the models run *in-process*, not
-> behind a port. A **remote** VLM (Qwen3-VL on vLLM) or an external chat model lives
-> in the host application's own server tooling (those really are GPU servers). Here we
-> **prepare the local weights**; at runtime `xaipool_li` loads them in the host
-> process. See [`../README.md`](../README.md).
+> **Formerly `server/`.** This directory was `server/`; it moved to `tools/install/`.
+> Update any old link accordingly.
+
+## Install scripts
+
+| script | what it does |
+|---|---|
+| [`check-prereqs.sh`](check-prereqs.sh) | verify the environment (Python ≥ 3.10, pip/venv, a **real** CUDA probe, HF cache disk; `--serve` also checks vLLM). Read-only. |
+| [`install.sh`](install.sh) | create a venv and `pip install` xaipool-li with the extras you choose (`EXTRAS=tox,yolo,vlm` …); optional `TORCH_INDEX` installs a CPU-only or cu128 torch first. |
+| [`install-service.sh`](install-service.sh) | install a **systemd** service that serves one remote model (`MODEL=qwen3\|qwen3-vl\|embedding\|reranking`) via vLLM, wrapping `prepara.sh --serve`. |
+
+```bash
+tools/install/check-prereqs.sh                 # is the environment ready?
+EXTRAS=tox,yolo,vlm tools/install/install.sh   # install the in-process stages into ./.venv
+# serve a remote model as a service (on the serving host, as root):
+MODEL=qwen3 VENV=/opt/vllm/.venv tools/install/install-service.sh
+```
+
+## Two kinds of model
+
+- **In-process** (the cascade `nb`/`tox`/`yolo`/`vlm`): weights prepared here, loaded
+  by the application in its own process. GPU vs CPU is decided at runtime by the real
+  CUDA probe. Detail below and in the `nvidia-*/` subfolders (the model subfolders of
+  `nvidia-volta/` carry the `prepara.sh`; the other profiles reuse them).
+- **Remote over HTTP** (`qwen3`, `qwen3-vl`, `embedding`, `reranking`): served by vLLM
+  on this host or a LAN host, reached by xaipool-li's `esterno`/`vlm-remoto` wiring or
+  by the host app. Prepared/served from `nvidia-ampere/<model>/` (and reused on
+  `nvidia-blackwell/` with a cu128 build). See each profile's README.
 
 ## The cascade models (versions and sources)
 
@@ -62,7 +86,7 @@ dependencies already installed):
 
 ```bash
 # example: V100, from aiasm's venv
-cd xai/xaipool-li/server/nvidia-volta
+cd xai/xaipool-li/tools/install/nvidia-volta
 VENV=../../../../../aiasm/.venv ./naive-bayes/prepara.sh
 VENV=../../../../../aiasm/.venv ./xlmr-toxicity/prepara.sh
 VENV=../../../../../aiasm/.venv ./yolo-nudenet/prepara.sh

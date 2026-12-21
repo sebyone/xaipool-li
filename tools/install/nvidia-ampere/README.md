@@ -68,7 +68,7 @@ The scripts in the subfolders of `../nvidia-volta/` are **card-agnostic** (they
 prepare the weights, they don't choose GPU/CPU). From an Ampere machine:
 
 ```bash
-cd xai/xaipool-li/server/nvidia-volta
+cd xai/xaipool-li/tools/install/nvidia-volta
 VENV=../../../../../aiasm/.venv ./naive-bayes/prepara.sh
 VENV=../../../../../aiasm/.venv ./xlmr-toxicity/prepara.sh
 VENV=../../../../../aiasm/.venv ./yolo-nudenet/prepara.sh
@@ -78,3 +78,29 @@ VENV=../../../../../aiasm/.venv ./smolvlm/prepara.sh
 GPU vs CPU is decided by the runtime: on Ampere the CUDA probe succeeds and YOLO/VLM
 use the GPU. With an A100/A40 (plenty of VRAM) it makes sense to raise the workers per
 stage in `aiasm`'s `config.json`, since the whole cascade is small.
+
+## Remote models served here (vLLM, over HTTP)
+
+Besides the in-process cascade, this host (and other LAN hosts) serves the **remote**
+models xaipool-li reaches over HTTP — the `llm` / `vlm-remoto` logical models and the
+retrieval services. Each subfolder has a `prepara.sh` that downloads the weights and,
+with `--serve`, starts a vLLM OpenAI-compatible server. They bind `0.0.0.0` by default,
+so the same script serves this host and the LAN for local multi-node testing.
+
+| subfolder | model (default) | role | default port | xaipool-li wiring |
+|---|---|---|---|---|
+| [`qwen3/`](qwen3/) | `Qwen/Qwen3-8B` | remote chat `llm` | 8001 | `PAAI_LLM_CHAT_URL`, `…_MODEL=qwen3` |
+| [`qwen3-vl/`](qwen3-vl/) | `Qwen/Qwen3-VL-8B-Instruct` | remote `vlm-remoto` | 8002 | `VLM_REMOTO_URL` / `PAAI_LLM_VL_URL` |
+| [`embedding/`](embedding/) | `Qwen/Qwen3-Embedding-0.6B` | embeddings (host app) | 8003 | `EMBED_URL` (host app) |
+| [`reranking/`](reranking/) | `Qwen/Qwen3-Reranker-0.6B` | reranking (host app) | 8004 | `RERANK_URL` (host app) |
+
+```bash
+# e.g. serve Qwen3 chat + Qwen3-VL on this Ampere host for local tests
+VENV=/path/to/vllm-venv ./qwen3/prepara.sh --serve      # :8001
+VENV=/path/to/vllm-venv ./qwen3-vl/prepara.sh --serve   # :8002 (another terminal/card)
+```
+
+These need **vLLM** in the venv (not the in-process cascade's deps). Override the model
+repo (`QWEN3_MODEL`, `QWEN3VL_MODEL`, `EMBED_MODEL`, `RERANK_MODEL`), port (`SERVE_PORT`)
+and `GPU_UTIL` per host. On **Blackwell** the same models/scripts apply with a cu128
+build — see [`../nvidia-blackwell/`](../nvidia-blackwell/).
