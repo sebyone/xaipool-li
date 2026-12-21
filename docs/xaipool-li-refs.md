@@ -1,3 +1,8 @@
+<!--
+SPDX-License-Identifier: MPL-2.0
+Copyright (c) 2024-2026 Sebyone S.r.l. and the xpool-li contributors.
+-->
+
 # xaipool-li — reference guide
 
 Usage reference for the `xaipool_li` package. For the big picture see
@@ -14,12 +19,17 @@ from xaipool_li import (
     COHERENCE_PROMPT, COHERENCE_PROMPTS,             # prompt del VLM
     RECENSIONE_PROMPT, SAFETY_PROMPT, TESTO_LEGGIBILE_PROMPT,
     carica_nb, carica_tox, carica_yolo, carica_vlm_locale, CARICATORI,
+    modelli_disponibili, modello_per, ModelloInfo, MODELLI,          # catalogo (leggero)
+    LLMHandler, imposta_osservatore,                                 # LLM client (pigro)
+    reset_call_trace, get_call_trace, backend_attivo,
     NaiveBayes, normalize, ToxicityClassifier, YoloCV, VLM, DEVICE,  # modelli (pigri)
 )
 ```
 
-The heavy models are **lazy**: their import pulls torch/transformers/… only on
-first use.
+Both the heavy models and the `LLMHandler` client are exposed **lazily** (PEP
+562): naming a model symbol pulls torch/transformers/… only on first use, and
+naming an `LLMHandler` symbol pulls `aicommons` (the `llm` extra) only on first
+use. Importing the package, or taking any light symbol above, loads neither.
 
 ## ModelPool
 
@@ -95,6 +105,27 @@ with pool.lease("tox", timeout=5.0) as lease:
 | `TARGET_CLASSES`, `NUDITY_CLASSES` | `classi.py` | detector labels (lightweight constants) |
 | `*_PROMPT`, `COHERENCE_PROMPTS` | `vlm_prompt.py` | VLM prompts (reusable also for an equivalent remote VLM) |
 
+## LLM client (lazy)
+
+`LLMHandler` (`llm.py`) is a **lightweight** constrained-decoding chat client:
+standard library plus `aicommons` only, **no torch**. It is exposed lazily, like
+the models, so importing `xaipool_li` does not pull in `aicommons` — that package
+(the `llm` extra) is needed only to actually use the client.
+
+```python
+from xaipool_li import LLMHandler
+
+handler = LLMHandler()                       # backend da LGX_LLM_BACKEND: esterno|aipool|ollama
+risposta = handler.chat(messaggi, schema=…)  # decodifica vincolata allo schema
+```
+
+It carries an SQLite cache and a finetuning call-trace. The trace helpers are
+exposed alongside it: `imposta_osservatore`, `reset_call_trace`,
+`get_call_trace`, `backend_attivo`. The `esterno`/`aipool`/`ollama` backends
+share the external model's OpenAI/vLLM response shape as the reference (ollama is
+translated into it); image calls on the `esterno` backend use a separate vision
+client (`PAAI_LLM_VL_*`).
+
 ## The models served (versions and sources)
 
 Which weights each stage runs, with the **code default** and the **source**. The
@@ -156,7 +187,24 @@ set it in the environment of the process that loads the models (a startup via
 
 ## Dependencies
 
-In [`../requirements.in`](../requirements.in), installed by the application that uses
-the component: torch `2.6.0+cu126`, transformers `<5`, scikit-learn, ultralytics,
-nudenet, opencv-python, pillow, numpy, huggingface-hub. The component imports them
-all **lazily**.
+The **core** (pool, device, detector classes, VLM prompts, catalog) is **standard
+library only**. Each model stage and the LLM client are **optional extras** in
+[`../pyproject.toml`](../pyproject.toml) — install only what you use:
+
+```bash
+pip install .            # core only (stdlib)
+pip install ".[nb]"      # + Naive Bayes
+pip install ".[tox]"     # + toxicity (XLM-R)
+pip install ".[yolo]"    # + YOLO + NudeNet + OpenCV
+pip install ".[vlm]"     # + SmolVLM
+pip install ".[llm]"     # + LLMHandler (pulls aicommons from the monorepo)
+pip install ".[all]"     # everything
+```
+
+The torch-based extras (`tox`/`yolo`/`vlm`) default to a CUDA build of torch
+`>=2.6`; for CPU-only or Blackwell GPUs install torch yourself first (see
+[`../server/`](../server/)). The `llm` extra pulls `aicommons` from the
+`pertineo_agentic` monorepo (it has no standalone repo). The component imports
+every stage's dependency **lazily**, so an app that skips a stage pays nothing.
+[`../requirements.in`](../requirements.in) pins the same set for an application
+that prefers a single flat install over the extras.

@@ -1,3 +1,8 @@
+<!--
+SPDX-License-Identifier: MPL-2.0
+Copyright (c) 2024-2026 Sebyone S.r.l. and the xpool-li contributors.
+-->
+
 # server/nvidia-blackwell/ — in-process models on Blackwell cards (sm_100/sm_120)
 
 The **Blackwell** cards: datacenter **B100/B200/GB200** (**sm_100**) and the

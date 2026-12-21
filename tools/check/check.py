@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2024-2026 Sebyone S.r.l. and the xpool-li contributors.
 """Display the local models that xpool-li can serve.
 
 It is the CLI face of **`xaipool_li.modelli_disponibili()`**: it calls that method

@@ -1,3 +1,8 @@
+<!--
+SPDX-License-Identifier: MPL-2.0
+Copyright (c) 2024-2026 Sebyone S.r.l. and the xpool-li contributors.
+-->
+
 # server/cpu-only/ — in-process models without a GPU (CPU only)
 
 The in-process cascade of `aiasm` **without a GPU**: torch runs on the CPU and every

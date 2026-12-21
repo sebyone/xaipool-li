@@ -1,3 +1,8 @@
+<!--
+SPDX-License-Identifier: MPL-2.0
+Copyright (c) 2024-2026 Sebyone S.r.l. and the xpool-li contributors.
+-->
+
 # server/nvidia-ampere/ — in-process models on Ampere cards (sm_80/sm_86)
 
 The **Ampere** cards: datacenter **A100** (40/80 GB, **sm_80**), **A30/A40** and the

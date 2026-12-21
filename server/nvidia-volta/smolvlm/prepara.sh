@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2024-2026 Sebyone S.r.l. and the xpool-li contributors.
 # Pre-downloads the local `vlm` stage (SmolVLM) into the HuggingFace cache, so the
 # first startup does not pull it on the fly. GPU vs CPU is decided by the runtime.
 # Default: SmolVLM-500M (the one aiasm configures). For the component's 256M:

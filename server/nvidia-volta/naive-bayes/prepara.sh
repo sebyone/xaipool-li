@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2024-2026 Sebyone S.r.l. and the xpool-li contributors.
 # Prepares the `nb` stage (Naive Bayes) for the V100: downloads the dataset and trains
 # the model, saving aiasm/data/nb_model.joblib. Runs on CPU, does not touch the GPU.
 # Idempotent: if the artifact already exists it does not retrain (FORCE=1 to redo it).

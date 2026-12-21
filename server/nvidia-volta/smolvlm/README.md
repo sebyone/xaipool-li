@@ -1,3 +1,8 @@
+<!--
+SPDX-License-Identifier: MPL-2.0
+Copyright (c) 2024-2026 Sebyone S.r.l. and the xpool-li contributors.
+-->
+
 # nvidia-volta/smolvlm/ — `vlm` stage (local)
 
 The costly stage (~1–4 s): **SmolVLM-Instruct** on the process's GPU, for image-text

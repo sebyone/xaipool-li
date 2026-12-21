@@ -1,3 +1,8 @@
+<!--
+SPDX-License-Identifier: MPL-2.0
+Copyright (c) 2024-2026 Sebyone S.r.l. and the xpool-li contributors.
+-->
+
 # xpool-li — overview
 
 `xpool-li` (package `xaipool_li`) is a component for running **local in-process
@@ -12,6 +17,11 @@ like: `nb` (Naive Bayes text classifier), `tox` (multilingual toxicity, XLM-R),
 vision-language, SmolVLM). Each stage is independent: the app loads only the ones it
 uses. It is the only piece that requires torch/CUDA.
 
+It also hosts a **lightweight constrained-decoding LLM client** (`LLMHandler`):
+standard library plus `aicommons` only, **no torch**, with backends
+`esterno`/`aipool`/`ollama`. It is a chat client, not one of the cascade stages,
+and it does not load weights in-process.
+
 ## The ModelPool
 
 The `ModelPool` **is not a thread pool**: it holds **N model instances** per stage
@@ -25,12 +35,14 @@ concurrency, not in model memory. Queue wait and inference stay measured separat
 ## Lazy exposure
 
 The heavy **models** (`NaiveBayes`, `ToxicityClassifier`, `YoloCV`, `VLM`,
-`normalize`, `DEVICE`) are exposed **lazily** (PEP 562): importing
-`xaipool_li` or taking `ModelPool`/`NUDITY_CLASSES` from it does **not** load torch;
-the heavy dependencies are pulled only when you actually use the model. This way a test
-without the models imports the package, and an app that skips a stage does not pay its
-dependency. Constants and prompts (`TARGET_CLASSES`, `NUDITY_CLASSES`, `*_PROMPT`) are
-lightweight instead and imported directly.
+`normalize`, `DEVICE`) and the **`LLMHandler`** client are exposed **lazily** (PEP
+562): importing `xaipool_li` or taking `ModelPool`/`NUDITY_CLASSES` from it does
+**not** load torch, nor pull in `aicommons`; a model's dependencies are pulled only
+when you use that model, and `aicommons` (the `llm` extra) only when you use the LLM
+client. This way a test without the models imports the package, and an app that skips
+a stage — or never uses the LLM client — does not pay its dependency. Constants and
+prompts (`TARGET_CLASSES`, `NUDITY_CLASSES`, `*_PROMPT`) and the model catalog
+(`modelli_disponibili`, …) are lightweight instead and imported directly.
 
 ## Device
 
@@ -45,10 +57,11 @@ lot). It is the only reliable way to know whether the GPU is actually usable.
 The component provides only the **local, in-process** branches. A possible textual
 LLM-based judgment stage (which speaks HTTP to an external server) and a **remote** VLM
 are not here: they stay with the app, which builds them with its own HTTP clients. The
-heavy dependencies (torch, transformers, ultralytics, …) are declared by
-[`../requirements.in`](../requirements.in) and installed by **the application** that
-uses the component; xaipool_li imports them lazily, so whoever does not use them pays
-nothing.
+heavy dependencies (torch, transformers, ultralytics, …) are **optional extras** in
+[`../pyproject.toml`](../pyproject.toml) (`nb`/`tox`/`yolo`/`vlm`/`llm`/`all`), also
+listed flat in [`../requirements.in`](../requirements.in); the **application** that
+uses the component installs only what it needs, and xaipool_li imports each lazily, so
+whoever does not use a stage pays nothing.
 
 ## References
 

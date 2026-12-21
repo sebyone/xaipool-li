@@ -1,3 +1,8 @@
+<!--
+SPDX-License-Identifier: MPL-2.0
+Copyright (c) 2024-2026 Sebyone S.r.l. and the xpool-li contributors.
+-->
+
 # xpool-li — local in-process models
 
 The code that loads weights and runs inference **on the process's GPU/CPU**, and

@@ -1,9 +1,32 @@
+<!--
+SPDX-License-Identifier: MPL-2.0
+Copyright (c) 2024-2026 Sebyone S.r.l. and the xpool-li contributors.
+-->
+
 # Changelog
 
 All notable changes to **xpool-li** are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to
 follow [Semantic Versioning](https://semver.org/). Versioning concerns the
 **package API** (`from xaipool_li import …`) and the `server/` hardware profiles.
+
+## [0.1.1] — 2026-12-21
+
+Documentation and source-file housekeeping. No change to the package API or to any
+runtime behaviour.
+
+### Changed
+- **Documentation aligned** with the current public surface: the reference guide
+  (`docs/xaipool-li-refs.md`) and the overview (`docs/xaipool-li-overview.md`) now
+  cover the **`LLMHandler`** LLM client and the **model catalog** symbols
+  (`modelli_disponibili`, `modello_per`, `ModelloInfo`, `MODELLI`) in the import
+  surface and the lazy-exposure notes, and describe installation through the
+  **`pyproject.toml` extras** (`nb`/`tox`/`yolo`/`vlm`/`llm`/`all`) rather than only
+  the flat `requirements.in`.
+- **File headers** added across the codebase: every Python, shell and PowerShell
+  source file now carries a copyright line next to its `SPDX-License-Identifier:
+  MPL-2.0`, and every Markdown file carries an equivalent SPDX + copyright
+  HTML-comment header.
 
 ## [0.1.0] — 2026-12-20
 
@@ -51,4 +74,5 @@ inference **in-process**.
 ### License
 - Released under the **Mozilla Public License 2.0** (see `LICENSE`).
 
+[0.1.1]: https://github.com/sebyone/xpool-li/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/sebyone/xpool-li/releases/tag/v0.1.0

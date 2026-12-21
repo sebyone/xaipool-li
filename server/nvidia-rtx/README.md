@@ -1,3 +1,8 @@
+<!--
+SPDX-License-Identifier: MPL-2.0
+Copyright (c) 2024-2026 Sebyone S.r.l. and the xpool-li contributors.
+-->
+
 # server/nvidia-rtx/ — in-process models on an RTX workstation (development)
 
 The **development** environment: a GeForce/RTX (Turing/Ampere/Ada, sm_75+) on which to

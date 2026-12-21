@@ -1,3 +1,8 @@
+<!--
+SPDX-License-Identifier: MPL-2.0
+Copyright (c) 2024-2026 Sebyone S.r.l. and the xpool-li contributors.
+-->
+
 # nvidia-volta/xlmr-toxicity/ — `tox` stage
 
 The second opinion on text: **XLM-RoBERTa large** multilingual for toxicity (dialect,

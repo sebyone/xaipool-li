@@ -9,7 +9,7 @@ allow-direct-references = true
 
 [project]
 name = "xpool-li"
-version = "0.1.0"
+version = "0.1.1"
 description = "Local in-process models behind a package interface: a ModelPool that lends N model instances per stage to request threads, the text+image moderation cascade stages (nb/tox/yolo/vlm), device selection with a real CUDA probe, and a lightweight constrained-decoding LLM client. The local counterpart of a remote AI pool: the models never leave the process."
 readme = "README.md"
 requires-python = ">=3.10"

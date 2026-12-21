@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2024-2026 Sebyone S.r.l. and the xpool-li contributors.
 # Pre-downloads the `tox` stage (XLM-R toxicity) into the HuggingFace cache, so the
 # first startup does not pull it on the fly. Runs on CPU, does not touch the GPU.
 # Idempotent: if the weights are already in cache, HuggingFace does not re-download.

@@ -1,3 +1,8 @@
+<!--
+SPDX-License-Identifier: MPL-2.0
+Copyright (c) 2024-2026 Sebyone S.r.l. and the xpool-li contributors.
+-->
+
 # nvidia-volta/naive-bayes/ — `nb` stage
 
 The cheap text pre-filter: **TF-IDF + Multinomial Naive Bayes** (scikit-learn). It is

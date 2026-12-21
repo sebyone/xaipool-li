@@ -1,3 +1,8 @@
+<!--
+SPDX-License-Identifier: MPL-2.0
+Copyright (c) 2024-2026 Sebyone S.r.l. and the xpool-li contributors.
+-->
+
 # server/nvidia-volta/ — in-process models on the Tesla V100 (sm_70)
 
 The **reference** hardware: the **Tesla V100** (16 GB, compute **sm_70**/Volta) of

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2024-2026 Sebyone S.r.l. and the xpool-li contributors.
 # check: shows the local models that xpool-li can serve, by calling
 # xaipool_li.modelli_disponibili(). The method lives in the editable package: this
 # wrapper picks a Python that has it — the venvs of the services that install
